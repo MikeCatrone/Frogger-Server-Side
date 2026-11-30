@@ -1,77 +1,210 @@
 import java.io.IOException;
-import java.io.OutputStream;
 import java.io.PrintWriter;
 import java.net.Socket;
 import java.util.Scanner;
 
-
-//processing routine on server (B)
 public class TestServerService implements Runnable {
 
-	// communication back to the client
-	final int CLIENT_PORT = 5656;
+    public static final int CLIENT_PORT = 5656;
 
-	private Socket s;
-	private Scanner in;
-	
-	private Character1 character1;
+    private Socket s;
+    private Scanner in;
+    private Character1 character1;
+    private GameServer server;
 
-	public TestServerService (Socket aSocket, Character1 character1) {
-		this.s = aSocket;
-		this.character1 = character1;
-	}
-	
-	public void run() {
-		
-		try {
-			in = new Scanner(s.getInputStream());
-			processRequest( );
-		} catch (IOException e){
-			e.printStackTrace();
-		} finally {
-			try {
-				s.close();
-			} catch (IOException e) {
-				e.printStackTrace();
-			}
-		}
-		
-	}
-	//processing the requests
-	public void processRequest () throws IOException {
-		//if next request is empty then return
-		while(true) {
-			if(!in.hasNext( )){
-				return;
-			}
-			String command = in.next();
-			if (command.equals("Quit")) {
-				return;
-			} else {
-				executeCommand(command);
-			}
-		}
-	}
-	
-	
-	public void executeCommand(String command) throws IOException{
-	
-		
-		if ( command.equals("GETFROG")) {
-			
+    
+    public TestServerService(Socket aSocket, Character1 character1, GameServer server) {
+        this.s = aSocket;
+        this.character1 = character1;
+        this.server = server;
+        
+    }
 
-		} else if(command.equals("GETCARS")) {
-			
-			
-		} else if(command.equals("GETLOGS")) {
-			
-			
-		} else if(command.equals("STARTGAME")) {
-			
-			
-		} else if(command.equals("MOVEFROG")) {
-			
-		}
-		
-	}
+    
+    @Override
+    public void run() {
+        try {
+            in = new Scanner(s.getInputStream());
+            processRequest();
+        } catch (IOException e) {
+            e.printStackTrace();
+        } finally {
+            try {
+                s.close();
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
+        }
+    }
+
+    
+    
+    public void processRequest() throws IOException {
+        while (true) {
+        	
+            if (!in.hasNext()) {
+                return;
+            }
+
+            String command = in.next();
+
+            if (command.equals("Quit")) {
+                return;
+            } else {
+                executeCommand(command);
+            }
+            
+        }
+    }
+
+    
+    
+    public void executeCommand(String command) throws IOException {
+        if (command.equals("GETFROG")) {
+            String msg = String.format("FROG %d %d %b %b %d",
+                character1.getSpriteX(),
+                character1.getSpriteY(),
+                character1.getAlive(),
+                character1.getOnLog(),
+                GameProperties.SCORE);
+
+            sendToClient(msg);
+        } else if (command.equals("GETCARS")) {
+            sendToClient(buildSpriteListMessage("CARS", server.getAllCars()));
+            
+        } else if (command.equals("GETLOGS")) {
+            sendToClient(buildSpriteListMessage("LOGS", server.getAllLogs()));
+            
+        } else if (command.equals("STARTGAME")) {
+            server.resetFrog();
+            server.threadControl(true);
+            
+        } else if (command.equals("ENDGAME")) {
+            server.threadControl(false);
+            
+        } else if (command.equals("HIDETARDIS")) {
+            server.setObstaclesVisible(false);
+            
+        } else if (command.equals("SHOWTARDIS")) {
+            server.setObstaclesVisible(true);
+            
+        } else if (command.equals("MOVEFROG")) {
+            if (in.hasNext()) {
+                String direction = in.next().toUpperCase();
+                moveFrog(direction);
+            }
+        }
+    }
+
+    
+    private synchronized void moveFrog(String direction) {
+        if (!character1.getAlive()) {
+            return;
+        }
+
+        
+        int x = character1.getSpriteX();
+        int y = character1.getSpriteY();
+        int step = GameProperties.CHARACTER_STEP;
+
+        switch (direction) {
+            case "UP":
+                y -= step;
+                break;
+            case "DOWN":
+                y += step;
+                break;
+            case "LEFT":
+                x -= step;
+                break;
+            case "RIGHT":
+                x += step;
+                break;
+            default:
+                return;
+        }
+
+        
+        // Keep frog within horizontal bounds and prevent moving below start row
+        if (x < 0) {
+            x = 0;
+            
+        } else if (x + character1.getSpriteWidth() > GameProperties.SCREEN_WIDTH) {
+            x = GameProperties.SCREEN_WIDTH - character1.getSpriteWidth();
+        }
+
+        
+        if (y > GameServer.FROG_START_Y) {
+            y = GameServer.FROG_START_Y;
+            
+        } else if (y < 0) {
+            y = 0;
+        }
+
+        
+        character1.setSpriteX(x);
+        character1.setSpriteY(y);
+
+        int frogX = character1.getSpriteX();
+        int frogY = character1.getSpriteY();
+
+        
+        // Check if the frog is in the river/log area
+        if (frogY >= 200 && frogY <= 440) {
+            boolean onLog = false;
+
+            for (Character2 log : server.getAllLogs()) {
+                int lx = log.getSpriteX();
+                int ly = log.getSpriteY();
+                int lw = log.getSpriteWidth();
+                int lh = log.getSpriteHeight();
+
+                // Simple box check to see if frog is touching a log
+                if (frogX + character1.getSpriteWidth() > lx && frogX < lx + lw &&
+                    frogY + character1.getSpriteHeight() > ly && frogY < ly + lh) {
+                    onLog = true;
+                    break;
+                }
+            }
+
+            if (onLog) {
+                character1.setOnLog(true);
+            } else {
+                character1.setOnLog(false);
+                character1.setAlive(false);
+            }
+            
+        } else {
+            character1.setOnLog(false);
+        }
+    }
+
+    
+    
+    private String buildSpriteListMessage(String prefix, Character2[] items) {
+        StringBuilder sb = new StringBuilder(prefix);
+        for (Character2 item : items) {
+            boolean vis = Boolean.TRUE.equals(item.getVisible());
+            sb.append(" ")
+              .append(item.getSpriteX()).append(" ")
+              .append(item.getSpriteY()).append(" ")
+              .append(vis);
+        }
+        return sb.toString();
+    }
+
+    
+    
+    private void sendToClient(String message) {
+        String host = (s != null && s.getInetAddress() != null)
+                ? s.getInetAddress().getHostAddress()
+                : "localhost";
+
+        try (Socket replySocket = new Socket(host, CLIENT_PORT);
+             PrintWriter out = new PrintWriter(replySocket.getOutputStream(), true)) {
+            out.println(message);
+        } catch (IOException e) {
+            System.err.println("Failed to send reply to " + host + ":" + CLIENT_PORT + " -> " + message);
+        }
+    }
 }
