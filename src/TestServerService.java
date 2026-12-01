@@ -76,16 +76,17 @@ public class TestServerService implements Runnable {
             sendToClient(buildSpriteListMessage("LOGS", server.getAllLogs()));
             
         } else if (command.equals("STARTGAME")) {
+        		GameProperties.gameWon = false;
             server.resetFrog();
             server.threadControl(true);
             
         } else if (command.equals("ENDGAME")) {
             server.threadControl(false);
             
-        } else if (command.equals("HIDETARDIS")) {
+        } else if (command.equals("HIDECARS")) {
             server.setObstaclesVisible(false);
             
-        } else if (command.equals("SHOWTARDIS")) {
+        } else if (command.equals("SHOWCARS")) {
             server.setObstaclesVisible(true);
             
         } else if (command.equals("MOVEFROG")) {
@@ -98,7 +99,7 @@ public class TestServerService implements Runnable {
 
     
     private synchronized void moveFrog(String direction) {
-        if (!character1.getAlive()) {
+        if (!character1.getAlive() || GameProperties.gameWon) {
             return;
         }
 
@@ -147,6 +148,19 @@ public class TestServerService implements Runnable {
 
         int frogX = character1.getSpriteX();
         int frogY = character1.getSpriteY();
+        
+        
+     
+        // Win Conditions
+        int goalY = 200;
+        if (frogY <= goalY) {
+            GameProperties.gameWon = true;
+            GameProperties.SCORE += 100;
+            character1.setOnLog(false);
+            character1.setAlive(false);
+            server.threadControl(false);
+            return;
+        }
 
         
         // Check if the frog is in the river/log area
@@ -170,8 +184,12 @@ public class TestServerService implements Runnable {
             if (onLog) {
                 character1.setOnLog(true);
             } else {
-                character1.setOnLog(false);
+            		character1.setOnLog(false);
+                character1.setSpriteX(345);
+                character1.setSpriteY(920);
+                character1.setSpriteImage("frogger1.png");
                 character1.setAlive(false);
+                server.threadControl(false);
             }
             
         } else {
