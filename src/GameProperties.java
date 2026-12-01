@@ -8,6 +8,6 @@ public class GameProperties {
 	public static final int CHARACTER_STEP = 35;
 	
 	public static int SCORE = 0;
-	public boolean gameWon = false;
+	public static boolean gameWon = false;
 
 }
