@@ -1,3 +1,4 @@
+
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -72,7 +73,7 @@ public class GameServer {
         for (int i = 0; i < 4; i++) {
             carRow2[i].setSpriteWidth(50);
             carRow2[i].setSpriteHeight(50);
-            carRow2[i].setSpriteImage("car1.png");
+            carRow2[i].setSpriteImage("car2.png");
             carRow2[i].setMoving(false);
             carRow2[i].setVisible(true);
             carRow2[i].setCharacter1(character1);
